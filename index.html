@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IWD 2026 — She Moves Mountains</title>
+<link href="https://fonts.googleapis.com/css2?family=Italiana&family=Cormorant:ital,wght@0,300;0,600;0,700;1,300;1,600;1,700&family=Unbounded:wght@200;400;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --rose:#ff1a5e;--rose2:#ff6b9d;--gold:#f0c27f;--gold2:#c89b4f;
+  --void:#04020a;--deep:#0d0518;--mid:#1a0b2e;
+  --cream:#fff5f8;--white:#ffffff;
+  --glow:rgba(255,26,94,.6);
+}
+html{overflow-x:hidden;scroll-behavior:smooth}
+body{background:var(--void);color:var(--cream);font-family:'Cormorant',serif;cursor:none;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ─── CURSOR SYSTEM ─── */
+#cursor-dot{position:fixed;width:6px;height:6px;background:var(--rose);border-radius:50%;pointer-events:none;z-index:99999;transform:translate(-50%,-50%);transition:transform .1s,width .3s,height .3s,background .3s}
+#cursor-ring{position:fixed;width:40px;height:40px;border:1px solid rgba(255,26,94,.6);border-radius:50%;pointer-events:none;z-index:99998;transform:translate(-50%,-50%);transition:width .4s cubic-bezier(.34,1.56,.64,1),height .4s cubic-bezier(.34,1.56,.64,1),border-color .3s}
+#cursor-text{position:fixed;pointer-events:none;z-index:99997;transform:translate(-50%,-50%);font-family:'Unbounded',sans-serif;font-size:7px;letter-spacing:.2em;color:var(--rose);opacity:0;transition:opacity .3s;white-space:nowrap;text-transform:uppercase}
+body.cursor-hover #cursor-ring{width:70px;height:70px;border-color:var(--rose);background:rgba(255,26,94,.07)}
+body.cursor-hover #cursor-dot{width:0;height:0}
+body.cursor-hover #cursor-text{opacity:1}
+
+/* ─── WEBGL CANVAS ─── */
+#gl-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ─── NOISE OVERLAY ─── */
+.noise{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:200px}
+
+/* ─── LOADER ─── */
+#loader{position:fixed;inset:0;z-index:9999;background:var(--void);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+#loader.out{animation:loaderOut .8s cubic-bezier(.77,0,.175,1) forwards}
+@keyframes loaderOut{to{clip-path:polygon(0 0,100% 0,100% 0,0 0);opacity:0;pointer-events:none}}
+.l-symbol{font-family:'Cormorant',serif;font-size:120px;color:transparent;-webkit-text-stroke:1px rgba(255,26,94,.3);line-height:1;animation:lspin 8s linear infinite}
+@keyframes lspin{to{transform:rotate(360deg)}}
+.l-pct{font-family:'Unbounded',sans-serif;font-size:11px;letter-spacing:.5em;color:var(--rose);margin-top:32px}
+.l-bar{width:200px;height:1px;background:rgba(255,26,94,.15);margin-top:16px;overflow:hidden}
+.l-fill{height:100%;background:linear-gradient(90deg,var(--rose),var(--gold));width:0%;transition:width .05s linear}
+.l-tagline{font-family:'Cormorant',serif;font-size:14px;font-style:italic;color:rgba(255,255,255,.25);margin-top:24px;letter-spacing:.15em}
+
+/* ─── NAV ─── */
+#nav{position:fixed;top:0;left:0;right:0;z-index:500;padding:32px 64px;display:flex;justify-content:space-between;align-items:center;transition:all .6s ease}
+#nav.scrolled{background:rgba(4,2,10,.85);backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,26,94,.08);padding:20px 64px}
+.nav-logo{font-family:'Unbounded',sans-serif;font-size:11px;font-weight:700;letter-spacing:.35em;color:white;text-transform:uppercase;text-decoration:none}
+.nav-logo span{color:var(--rose)}
+.nav-right{display:flex;align-items:center;gap:40px}
+.nav-link{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.35em;color:rgba(255,255,255,.4);text-decoration:none;text-transform:uppercase;transition:color .3s;position:relative}
+.nav-link::after{content:'';position:absolute;bottom:-4px;left:0;right:100%;height:1px;background:var(--rose);transition:right .3s ease}
+.nav-link:hover{color:var(--rose)}
+.nav-link:hover::after{right:0}
+.nav-pill{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.2em;border:1px solid rgba(255,26,94,.5);color:var(--rose);padding:8px 20px;text-transform:uppercase;cursor:pointer;transition:all .3s;background:transparent}
+.nav-pill:hover{background:var(--rose);color:white;border-color:var(--rose)}
+
+/* ─── HERO ─── */
+#hero{position:relative;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:2}
+.hero-bg-layer{position:absolute;inset:0;z-index:0}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);animation:orbFloat ease-in-out infinite}
+.orb1{width:600px;height:600px;background:radial-gradient(circle,rgba(255,26,94,.3),transparent 70%);top:-200px;left:-100px;animation-duration:12s;animation-name:orbFloat1}
+.orb2{width:500px;height:500px;background:radial-gradient(circle,rgba(240,194,127,.15),transparent 70%);bottom:-150px;right:-100px;animation-duration:15s;animation-name:orbFloat2}
+.orb3{width:400px;height:400px;background:radial-gradient(circle,rgba(255,107,157,.2),transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%);animation-duration:10s;animation-name:orbFloat3}
+@keyframes orbFloat1{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(100px,80px) scale(1.1)}66%{transform:translate(-60px,120px) scale(.9)}}
+@keyframes orbFloat2{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(-80px,-60px) scale(1.15)}66%{transform:translate(60px,-100px) scale(.85)}}
+@keyframes orbFloat3{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.3)}}
+
+.hero-center{position:relative;z-index:3;text-align:center;padding:0 40px}
+.hero-pre{font-family:'Unbounded',sans-serif;font-size:9px;letter-spacing:.7em;color:var(--rose);text-transform:uppercase;margin-bottom:40px;opacity:0;animation:riseIn .8s ease forwards .5s}
+.hero-title-wrap{overflow:hidden;margin-bottom:8px}
+.hero-mega{font-family:'Italiana',sans-serif;font-size:clamp(80px,14vw,220px);line-height:.88;color:white;display:block;opacity:0;transform:translateY(100%)}
+.hero-mega.italic{font-style:italic;color:transparent;background:linear-gradient(135deg,var(--rose),var(--gold));-webkit-background-clip:text;background-clip:text}
+.hero-mega.outline{color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.25)}
+.hero-sub-row{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:40px;opacity:0;animation:riseIn .8s ease forwards 1.6s}
+.hero-sub-line{width:60px;height:1px;background:linear-gradient(90deg,transparent,var(--rose))}
+.hero-sub-line.r{background:linear-gradient(90deg,var(--rose),transparent)}
+.hero-sub-text{font-family:'Cormorant',serif;font-size:clamp(14px,1.5vw,20px);font-style:italic;color:rgba(255,245,248,.5);letter-spacing:.1em}
+.hero-scroll-hint{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;animation:riseIn .8s ease forwards 2.2s}
+.scroll-mouse{width:22px;height:36px;border:1px solid rgba(255,26,94,.4);border-radius:12px;display:flex;align-items:flex-start;justify-content:center;padding-top:6px}
+.scroll-wheel{width:2px;height:6px;background:var(--rose);border-radius:2px;animation:scrollWheel 1.8s ease infinite}
+@keyframes scrollWheel{0%{transform:translateY(0);opacity:1}100%{transform:translateY(14px);opacity:0}}
+.scroll-label{font-family:'Unbounded',sans-serif;font-size:7px;letter-spacing:.4em;color:rgba(255,255,255,.25);text-transform:uppercase}
+
+/* ─── GLITCH LAYER ─── */
+.glitch-wrap{position:relative;display:inline-block}
+.glitch-wrap::before,.glitch-wrap::after{content:attr(data-g);position:absolute;inset:0;display:block;font-family:'Italiana',sans-serif;font-size:inherit;line-height:inherit}
+.glitch-wrap::before{color:rgba(255,26,94,.8);clip-path:polygon(0 20%,100% 20%,100% 45%,0 45%);animation:gb1 5s infinite}
+.glitch-wrap::after{color:rgba(240,194,127,.7);clip-path:polygon(0 65%,100% 65%,100% 80%,0 80%);animation:gb2 5s infinite}
+@keyframes gb1{0%,85%,100%{transform:translate(0)}87%{transform:translate(-4px,2px)}90%{transform:translate(4px,-1px)}93%{transform:translate(-2px,3px)}}
+@keyframes gb2{0%,82%,100%{transform:translate(0)}84%{transform:translate(4px,-2px)}88%{transform:translate(-4px,2px)}}
+
+/* ─── MARQUEE BAND ─── */
+.band{background:var(--rose);padding:14px 0;overflow:hidden;position:relative;z-index:10}
+.band-track{display:flex;white-space:nowrap;animation:band 18s linear infinite}
+.band-item{font-family:'Unbounded',sans-serif;font-size:10px;letter-spacing:.4em;text-transform:uppercase;color:rgba(255,255,255,.9);padding:0 40px;flex-shrink:0}
+.band-sep{color:rgba(255,255,255,.4);padding:0 8px}
+@keyframes band{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ─── HUGE TEXT REVEAL ─── */
+.text-reveal-section{position:relative;z-index:2;padding:180px 100px;overflow:hidden}
+.reveal-word{display:inline-block;font-family:'Italiana',sans-serif;font-size:clamp(60px,10vw,160px);line-height:.9;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.1);transition:all .7s cubic-bezier(.16,1,.3,1);cursor:default}
+.reveal-word:hover,.reveal-word.lit{color:white;-webkit-text-stroke-color:transparent;text-shadow:0 0 60px rgba(255,26,94,.5)}
+.reveal-word.gold{-webkit-text-stroke:1px rgba(240,194,127,.1)}
+.reveal-word.gold:hover,.reveal-word.gold.lit{color:var(--gold);text-shadow:0 0 60px rgba(240,194,127,.4)}
+
+/* ─── MANIFESTO SECTION ─── */
+.manifesto{position:relative;z-index:2;padding:200px 100px;max-width:1400px;margin:0 auto}
+.manifesto-eyebrow{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.6em;color:var(--rose);text-transform:uppercase;margin-bottom:60px}
+.manifesto-line{font-family:'Cormorant',serif;font-size:clamp(28px,3.5vw,52px);line-height:1.4;color:rgba(255,245,248,.8);margin-bottom:0;overflow:hidden}
+.manifesto-line .inner{display:block;transform:translateY(110%);transition:transform .9s cubic-bezier(.16,1,.3,1)}
+.manifesto-line.vis .inner{transform:translateY(0)}
+.manifesto-line em{color:var(--rose);font-style:italic}
+.manifesto-line strong{color:var(--gold);font-weight:600}
+.manifesto-line .dim{color:rgba(255,245,248,.3)}
+
+/* ─── PILLARS ─── */
+.pillars-section{position:relative;z-index:2;padding:140px 100px}
+.pillars-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:80px;border-bottom:1px solid rgba(255,26,94,.1);padding-bottom:40px}
+.ph-title{font-family:'Italiana',sans-serif;font-size:clamp(40px,5vw,80px);line-height:1}
+.ph-note{font-family:'Cormorant',serif;font-size:16px;font-style:italic;color:rgba(255,245,248,.35);max-width:300px;text-align:right}
+.pillars-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(255,26,94,.08)}
+.pillar-cell{background:var(--void);padding:60px 48px;position:relative;overflow:hidden;transition:background .5s}
+.pillar-cell:hover{background:rgba(255,26,94,.04)}
+.pc-num{font-family:'Unbounded',sans-serif;font-size:11px;letter-spacing:.3em;color:rgba(255,26,94,.4);margin-bottom:32px;display:block}
+.pc-title{font-family:'Italiana',sans-serif;font-size:42px;color:white;margin-bottom:20px;transition:color .3s}
+.pillar-cell:hover .pc-title{color:var(--rose)}
+.pc-body{font-family:'Cormorant',serif;font-size:17px;line-height:1.85;color:rgba(255,245,248,.45);font-weight:300}
+.pc-bar{position:absolute;bottom:0;left:0;right:100%;height:2px;background:linear-gradient(90deg,var(--rose),var(--gold));transition:right .6s cubic-bezier(.77,0,.175,1)}
+.pillar-cell:hover .pc-bar{right:0}
+.pc-deco{position:absolute;bottom:-30px;right:-20px;font-family:'Italiana',sans-serif;font-size:180px;color:rgba(255,26,94,.03);line-height:1;user-select:none;transition:color .4s}
+.pillar-cell:hover .pc-deco{color:rgba(255,26,94,.06)}
+
+/* ─── AURORA QUOTE ─── */
+.aurora-section{position:relative;z-index:2;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:100px 60px}
+#aurora-canvas{position:absolute;inset:0;z-index:0;opacity:.7}
+.aurora-content{position:relative;z-index:1;max-width:900px}
+.aurora-pre{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.7em;color:var(--rose);text-transform:uppercase;margin-bottom:48px;opacity:0}
+.aurora-quote{font-family:'Cormorant',serif;font-size:clamp(28px,4vw,60px);font-style:italic;line-height:1.35;color:white;margin-bottom:48px;opacity:0}
+.aurora-quote em{color:var(--rose);font-style:normal;font-weight:600}
+.aurora-quote strong{color:var(--gold)}
+.aurora-attr{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.4em;color:rgba(255,245,248,.3);text-transform:uppercase;opacity:0}
+.aurora-pulse{position:absolute;border-radius:50%;border:1px solid rgba(255,26,94,.1);top:50%;left:50%;transform:translate(-50%,-50%);animation:apulse 4s ease-out infinite}
+.aurora-pulse:nth-child(1){width:200px;height:200px}
+.aurora-pulse:nth-child(2){width:400px;height:400px;animation-delay:.8s}
+.aurora-pulse:nth-child(3){width:600px;height:600px;animation-delay:1.6s}
+.aurora-pulse:nth-child(4){width:800px;height:800px;animation-delay:2.4s}
+.aurora-pulse:nth-child(5){width:1000px;height:1000px;animation-delay:3.2s}
+@keyframes apulse{0%{opacity:.5;transform:translate(-50%,-50%) scale(.95)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.05)}}
+
+/* ─── STATS GLASS ─── */
+.stats-section{position:relative;z-index:2;padding:140px 100px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.stat-glass{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);backdrop-filter:blur(20px);padding:56px 36px;text-align:center;position:relative;overflow:hidden;transition:all .5s cubic-bezier(.34,1.56,.64,1)}
+.stat-glass:hover{transform:translateY(-12px) scale(1.02);border-color:rgba(255,26,94,.3);box-shadow:0 40px 80px rgba(255,26,94,.1),inset 0 0 60px rgba(255,26,94,.03)}
+.sg-glow{position:absolute;inset:-100%;background:radial-gradient(circle,rgba(255,26,94,.06),transparent 60%);opacity:0;transition:opacity .4s;pointer-events:none}
+.stat-glass:hover .sg-glow{opacity:1}
+.sg-top{position:absolute;top:0;left:20%;right:20%;height:1px;background:linear-gradient(90deg,transparent,var(--rose),transparent);opacity:0;transition:opacity .4s}
+.stat-glass:hover .sg-top{opacity:1}
+.sg-num{font-family:'Italiana',sans-serif;font-size:clamp(60px,5vw,88px);line-height:1;background:linear-gradient(135deg,var(--rose),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:12px;position:relative;z-index:1}
+.sg-label{font-family:'Unbounded',sans-serif;font-size:7px;letter-spacing:.45em;text-transform:uppercase;color:rgba(255,245,248,.3);position:relative;z-index:1}
+
+/* ─── WOMEN ICONS — SLIDE REVEAL ─── */
+.icons-section{position:relative;z-index:2;padding:140px 0;overflow:hidden}
+.icons-section-inner{max-width:1400px;margin:0 auto;padding:0 100px}
+.icons-title{font-family:'Italiana',sans-serif;font-size:clamp(48px,6vw,96px);text-align:left;margin-bottom:16px;background:linear-gradient(135deg,white,rgba(255,26,94,.8));-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+.icons-subtitle{font-family:'Cormorant',serif;font-size:clamp(15px,1.5vw,20px);font-style:italic;color:rgba(255,245,248,.3);margin-bottom:80px;letter-spacing:.05em}
+
+/* Full-width scroll strip */
+.w-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:rgba(255,26,94,.06)}
+
+/* ═══════════════════════════════════════════
+   CARD — SLIDE UP / DOWN REVEAL
+   Front slides up & out, Back slides up & in
+   ═══════════════════════════════════════════ */
+.w-card{
+  position:relative;
+  height:420px;
+  cursor:default;
+  overflow:hidden;        /* clips the sliding panels */
+}
+.w-card-inner{
+  position:absolute;
+  inset:0;
+}
+
+/* Both panels sit on top of each other, absolutely */
+.w-face,
+.w-back{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  will-change:transform,opacity;
+}
+
+/* FRONT — starts visible */
+.w-face{
+  background:var(--void);
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  padding:48px 44px;
+  transform:translateY(0);
+  opacity:1;
+  transition:transform .72s cubic-bezier(.77,0,.175,1), opacity .55s ease;
+}
+
+/* BACK — starts hidden below */
+.w-back{
+  background:linear-gradient(160deg,rgba(255,26,94,.12),rgba(240,194,127,.06));
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:52px 44px;
+  border:1px solid rgba(255,26,94,.2);
+  transform:translateY(100%);   /* off-screen below */
+  opacity:0;
+  transition:transform .72s cubic-bezier(.77,0,.175,1), opacity .55s ease;
+}
+
+/* HOVER: front slides UP and out, back slides UP and in */
+.w-card:hover .w-face{
+  transform:translateY(-100%);
+  opacity:0;
+}
+.w-card:hover .w-back{
+  transform:translateY(0);
+  opacity:1;
+}
+
+/* SVG icon area */
+.w-icon-wrap{position:absolute;top:0;left:0;right:0;height:220px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.w-svg{width:100px;height:100px;opacity:.18;transition:opacity .4s;filter:drop-shadow(0 0 20px rgba(255,26,94,.4))}
+.w-card:hover .w-svg{opacity:.35}
+
+/* Scanline overlay */
+.w-face::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(255,26,94,.015) 3px,rgba(255,26,94,.015) 4px);pointer-events:none}
+/* Gradient overlay from bottom */
+.w-face::before{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(4,2,10,1) 0%,rgba(4,2,10,.7) 45%,transparent 100%);z-index:1}
+.w-front-content{position:relative;z-index:2}
+.w-num{font-family:'Unbounded',sans-serif;font-size:9px;letter-spacing:.5em;color:rgba(255,26,94,.45);text-transform:uppercase;margin-bottom:12px;display:block}
+.w-name{font-family:'Italiana',sans-serif;font-size:clamp(32px,3vw,52px);color:white;line-height:.95;margin-bottom:10px}
+.w-role{font-family:'Unbounded',sans-serif;font-size:7px;letter-spacing:.45em;color:rgba(255,245,248,.25);text-transform:uppercase}
+
+/* animated entry line */
+.w-line{position:absolute;bottom:0;left:0;width:0;height:2px;background:linear-gradient(90deg,var(--rose),var(--gold));transition:width .6s cubic-bezier(.77,0,.175,1)}
+.w-card.on .w-line{width:100%}
+
+/* BACK content */
+.w-back-pre{font-family:'Unbounded',sans-serif;font-size:7px;letter-spacing:.5em;color:var(--rose);text-transform:uppercase;margin-bottom:24px;display:block}
+.w-fact{font-family:'Cormorant',serif;font-size:clamp(17px,1.8vw,24px);font-style:italic;color:rgba(255,245,248,.88);line-height:1.7;margin-bottom:32px}
+.w-back-year{font-family:'Italiana',sans-serif;font-size:72px;color:transparent;-webkit-text-stroke:1px rgba(255,26,94,.2);line-height:1;position:absolute;bottom:20px;right:28px;user-select:none}
+
+/* bottom row — wider cards */
+.w-strip-row2{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:rgba(255,26,94,.06);margin-top:2px}
+
+/* SVG path draw animation */
+.w-svg line, .w-svg path, .w-svg ellipse {
+  stroke-dasharray: 300;
+  stroke-dashoffset: 300;
+}
+.w-card.on .w-svg line,
+.w-card.on .w-svg path,
+.w-card.on .w-svg ellipse {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1.4s cubic-bezier(.16,1,.3,1);
+}
+.w-card.on .w-svg *:nth-child(1){ transition-delay: 0s }
+.w-card.on .w-svg *:nth-child(2){ transition-delay: .08s }
+.w-card.on .w-svg *:nth-child(3){ transition-delay: .16s }
+.w-card.on .w-svg *:nth-child(4){ transition-delay: .24s }
+.w-card.on .w-svg *:nth-child(5){ transition-delay: .32s }
+.w-card.on .w-svg *:nth-child(6){ transition-delay: .40s }
+.w-svg circle { stroke-dasharray: none; stroke-dashoffset: 0; }
+.w-card.on .w-svg { opacity: .22; animation: svgPulse 3s ease-in-out infinite; }
+@keyframes svgPulse { 0%,100%{filter:drop-shadow(0 0 15px rgba(255,26,94,.35))} 50%{filter:drop-shadow(0 0 35px rgba(255,26,94,.65))} }
+
+/* ─── HORIZONTAL TICKER ─── */
+.ticker{position:relative;z-index:2;padding:60px 0;overflow:hidden;border-top:1px solid rgba(255,26,94,.08);border-bottom:1px solid rgba(255,26,94,.08)}
+.ticker-r1{display:flex;gap:0;animation:tickL 35s linear infinite;white-space:nowrap}
+.ticker-r2{display:flex;gap:0;animation:tickR 28s linear infinite;white-space:nowrap;margin-top:12px}
+.ticker-r1:hover,.ticker-r2:hover{animation-play-state:paused}
+@keyframes tickL{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes tickR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+.t-item{font-family:'Italiana',sans-serif;font-size:clamp(32px,4vw,56px);color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.12);padding:0 40px;flex-shrink:0;transition:all .3s;cursor:default}
+.t-item:hover{color:white;-webkit-text-stroke-color:transparent}
+.t-item.r{-webkit-text-stroke-color:rgba(255,26,94,.25)}
+.t-item.r:hover{color:var(--rose)}
+.t-sep{color:rgba(255,26,94,.3);padding:0 10px;font-size:.6em}
+
+/* ─── QUOTES MOSAIC ─── */
+.mosaic-section{position:relative;z-index:2;padding:140px 100px}
+.mosaic-label{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.6em;color:var(--rose);text-transform:uppercase;margin-bottom:16px}
+.mosaic-head{font-family:'Italiana',sans-serif;font-size:clamp(40px,5vw,72px);margin-bottom:60px;line-height:1}
+.mosaic-grid{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:auto auto;gap:16px}
+.mosaic-big{grid-row:span 2;background:linear-gradient(160deg,rgba(255,26,94,.06),rgba(240,194,127,.04));border:1px solid rgba(255,26,94,.15);padding:60px 52px;position:relative;overflow:hidden;transition:border-color .4s}
+.mosaic-big:hover{border-color:rgba(255,26,94,.35)}
+.mosaic-small{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);padding:40px 36px;position:relative;overflow:hidden;transition:all .4s}
+.mosaic-small:hover{border-color:rgba(240,194,127,.3);background:rgba(240,194,127,.03)}
+.m-quote{font-family:'Cormorant',serif;font-size:clamp(18px,2vw,28px);font-style:italic;line-height:1.6;color:rgba(255,245,248,.85);margin-bottom:28px}
+.mosaic-big .m-quote{font-size:clamp(22px,2.5vw,36px)}
+.m-attr{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.35em;color:var(--gold);text-transform:uppercase}
+.m-deco{position:absolute;bottom:-40px;right:-20px;font-family:'Italiana',sans-serif;font-size:200px;color:rgba(255,26,94,.03);line-height:1;user-select:none}
+
+/* ─── THEME STATEMENT ─── */
+.theme-section{position:relative;z-index:2;padding:200px 100px;text-align:center;overflow:hidden}
+.ts-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,26,94,.07),transparent 70%)}
+.ts-pre{font-family:'Unbounded',sans-serif;font-size:9px;letter-spacing:.7em;color:var(--rose);text-transform:uppercase;margin-bottom:40px}
+.ts-main{font-family:'Italiana',sans-serif;font-size:clamp(52px,9vw,150px);line-height:.9;margin-bottom:40px}
+.ts-main span{display:block}
+.ts-main .s1{color:white}
+.ts-main .s2{color:transparent;background:linear-gradient(135deg,var(--rose),var(--gold));-webkit-background-clip:text;background-clip:text;font-style:italic}
+.ts-main .s3{color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.15)}
+.ts-body{font-family:'Cormorant',serif;font-size:clamp(16px,1.8vw,22px);color:rgba(255,245,248,.4);font-style:italic;max-width:600px;margin:0 auto;line-height:1.8}
+.ts-line{width:1px;height:80px;background:linear-gradient(to bottom,var(--rose),transparent);margin:40px auto}
+
+/* ─── FOOTER ─── */
+#footer{position:relative;z-index:2;overflow:hidden;padding:160px 100px;border-top:1px solid rgba(255,26,94,.1)}
+.footer-bg-text{position:absolute;font-family:'Italiana',sans-serif;font-size:clamp(120px,18vw,280px);color:transparent;-webkit-text-stroke:1px rgba(255,26,94,.04);top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;user-select:none;animation:fgspin 60s linear infinite;line-height:1}
+@keyframes fgspin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.footer-center{text-align:center;position:relative;z-index:1}
+.footer-eyebrow{font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.6em;color:var(--rose);text-transform:uppercase;margin-bottom:32px;display:block}
+.footer-title{font-family:'Italiana',sans-serif;font-size:clamp(60px,10vw,160px);line-height:.9;margin-bottom:32px;background:linear-gradient(135deg,white 0%,var(--rose2) 35%,var(--gold) 65%,white 100%);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:300% auto;animation:fshine 5s linear infinite}
+@keyframes fshine{to{background-position:300% center}}
+.footer-sub{font-family:'Cormorant',serif;font-size:clamp(16px,2vw,26px);font-style:italic;color:rgba(255,245,248,.35);margin-bottom:80px}
+.footer-hashtags{display:flex;justify-content:center;gap:32px;flex-wrap:wrap;margin-bottom:60px}
+.fh{font-family:'Unbounded',sans-serif;font-size:9px;letter-spacing:.3em;color:rgba(255,26,94,.6);text-transform:uppercase;transition:color .3s;cursor:default}
+.fh:hover{color:var(--rose)}
+.footer-divider{width:100%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,26,94,.3),rgba(240,194,127,.3),transparent);margin-bottom:40px}
+.footer-copy{font-family:'Unbounded',sans-serif;font-size:7px;letter-spacing:.5em;color:rgba(255,245,248,.15);text-transform:uppercase}
+
+/* ─── ANIMATION UTILS ─── */
+@keyframes riseIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.riv{opacity:0;transform:translateY(48px);transition:opacity .9s cubic-bezier(.16,1,.3,1),transform .9s cubic-bezier(.16,1,.3,1)}
+.riv.on{opacity:1;transform:none}
+.riv-l{opacity:0;transform:translateX(-60px);transition:opacity .9s cubic-bezier(.16,1,.3,1),transform .9s cubic-bezier(.16,1,.3,1)}
+.riv-l.on{opacity:1;transform:none}
+.riv-r{opacity:0;transform:translateX(60px);transition:opacity .9s cubic-bezier(.16,1,.3,1),transform .9s cubic-bezier(.16,1,.3,1)}
+.riv-r.on{opacity:1;transform:none}
+.riv-s{opacity:0;transform:scale(.93);transition:opacity .9s cubic-bezier(.16,1,.3,1),transform .9s cubic-bezier(.16,1,.3,1)}
+.riv-s.on{opacity:1;transform:none}
+
+@media(max-width:900px){
+  .manifesto,.pillars-section,.stats-section,.mosaic-section,.theme-section{padding:80px 32px}
+  .icons-section{padding:80px 0}
+  .icons-section-inner{padding:0 32px}
+  .w-strip,.w-strip-row2{grid-template-columns:1fr}
+  .text-reveal-section{padding:100px 32px}
+  #footer{padding:100px 32px}
+  #nav{padding:24px 32px}
+  .pillars-grid,.stats-grid,.mosaic-grid{grid-template-columns:1fr}
+  .mosaic-big{grid-row:auto}
+}
+</style>
+</head>
+<body>
+
+<div id="cursor-dot"></div>
+<div id="cursor-ring"></div>
+<div id="cursor-text">Explore</div>
+<canvas id="gl-canvas"></canvas>
+<div class="noise"></div>
+
+<!-- ═══ LOADER ═══ -->
+<div id="loader">
+  <div class="l-symbol">♀</div>
+  <p class="l-tagline">She Moves Mountains</p>
+  <div class="l-bar"><div class="l-fill" id="lfill"></div></div>
+  <p class="l-pct" id="lpct">0%</p>
+</div>
+
+<!-- ═══ NAV ═══ -->
+<nav id="nav">
+  <a class="nav-logo" href="#">IWD<span>2026</span></a>
+  <div class="nav-right">
+    <button class="nav-pill">March 8</button>
+  </div>
+</nav>
+
+<!-- ═══ HERO ═══ -->
+<section id="hero">
+  <div class="hero-bg-layer">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+  <div class="hero-center">
+    <p class="hero-pre">✦ International Women's Day · March 8 · 2026 ✦</p>
+    <div>
+      <div class="hero-title-wrap"><span class="hero-mega" id="hw1">She</span></div>
+      <div class="hero-title-wrap"><span class="hero-mega italic glitch-wrap" id="hw2" data-g="Moves">Moves</span></div>
+      <div class="hero-title-wrap"><span class="hero-mega outline" id="hw3">Mountains</span></div>
+    </div>
+    <div class="hero-sub-row">
+      <div class="hero-sub-line"></div>
+      <p class="hero-sub-text">Not because she had to — because no one else believed it was possible.</p>
+      <div class="hero-sub-line r"></div>
+    </div>
+  </div>
+  <div class="hero-scroll-hint">
+    <div class="scroll-mouse"><div class="scroll-wheel"></div></div>
+    <span class="scroll-label">Scroll to explore</span>
+  </div>
+</section>
+
+<!-- ═══ BAND ═══ -->
+<div class="band">
+  <div class="band-track" id="band-t"></div>
+</div>
+
+<!-- ═══ MANIFESTO ═══ -->
+<div class="manifesto">
+  <p class="manifesto-eyebrow riv">Her story, unfiltered</p>
+  <p class="manifesto-line" style="transition-delay:.0s"><span class="inner">She was never asking for <em>a seat at the table</em>.</span></p>
+  <p class="manifesto-line" style="transition-delay:.1s"><span class="inner">She was outside, <strong>building an entirely new one.</strong></span></p>
+  <p class="manifesto-line" style="transition-delay:.2s"><span class="inner">From scratch. In the dark. <em>Without a map.</em></span></p>
+  <p class="manifesto-line" style="font-size:clamp(18px,2vw,32px);margin-top:48px;transition-delay:.4s"><span class="inner dim">History called her a footnote. She became the whole chapter.</span></p>
+  <p class="manifesto-line" style="font-size:clamp(18px,2vw,32px);transition-delay:.5s"><span class="inner dim">They handed her silence. She <em>turned it into thunder.</em></span></p>
+  <p class="manifesto-line" style="font-size:clamp(18px,2vw,32px);transition-delay:.6s"><span class="inner dim">This is not a celebration. This is a <strong>standing ovation</strong>.</span></p>
+</div>
+
+<!-- ═══ TEXT REVEAL ═══ -->
+<div class="text-reveal-section">
+  <div style="text-align:center;line-height:.88">
+    <span class="reveal-word riv" style="transition-delay:.0s">Daring&nbsp;</span>
+    <span class="reveal-word gold riv" style="transition-delay:.05s">·&nbsp;Whole&nbsp;·&nbsp;</span>
+    <span class="reveal-word riv" style="transition-delay:.1s">Relentless</span>
+    <br>
+    <span class="reveal-word gold riv" style="transition-delay:.15s">Ancient&nbsp;</span>
+    <span class="reveal-word riv" style="transition-delay:.2s">·&nbsp;Alive&nbsp;·&nbsp;</span>
+    <span class="reveal-word gold riv" style="transition-delay:.25s">Electric</span>
+    <br>
+    <span class="reveal-word riv" style="transition-delay:.3s">Tender&nbsp;</span>
+    <span class="reveal-word gold riv" style="transition-delay:.35s">·&nbsp;Fierce&nbsp;·&nbsp;</span>
+    <span class="reveal-word riv" style="transition-delay:.4s">Boundless</span>
+  </div>
+</div>
+
+<!-- ═══ PILLARS ═══ -->
+<div class="pillars-section">
+  <div class="pillars-head riv">
+    <h2 class="ph-title">Three<br><em style="font-style:italic;background:linear-gradient(135deg,var(--rose),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent">Flames</em></h2>
+    <p class="ph-note">The forces she was born carrying — not given, not earned, simply hers from the very beginning.</p>
+  </div>
+  <div class="pillars-grid">
+    <div class="pillar-cell riv">
+      <span class="pc-num">01 / 03</span>
+      <h3 class="pc-title">Hunger</h3>
+      <p class="pc-body">She has always wanted more — more justice, more truth, more life. That hunger has never been greed. It has always been the most honest thing about her, and it has always been right.</p>
+      <div class="pc-bar"></div>
+      <div class="pc-deco">I</div>
+    </div>
+    <div class="pillar-cell riv" style="transition-delay:.1s">
+      <span class="pc-num">02 / 03</span>
+      <h3 class="pc-title">Patience</h3>
+      <p class="pc-body">She waited — not because she was weak, but because she was watching. Every storm she outlasted became the ground her next victory was built on. Patience is not passive. It is precision.</p>
+      <div class="pc-bar"></div>
+      <div class="pc-deco">II</div>
+    </div>
+    <div class="pillar-cell riv" style="transition-delay:.2s">
+      <span class="pc-num">03 / 03</span>
+      <h3 class="pc-title">Nerve</h3>
+      <p class="pc-body">The audacity to exist fully. To laugh too loud, dream too big, want too much — and refuse to shrink an inch for anyone. Her nerve is not arrogance. It is the birthright she finally stopped apologising for.</p>
+      <div class="pc-bar"></div>
+      <div class="pc-deco">III</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ AURORA QUOTE ═══ -->
+<section class="aurora-section">
+  <canvas id="aurora-canvas"></canvas>
+  <div class="aurora-pulse"></div>
+  <div class="aurora-pulse"></div>
+  <div class="aurora-pulse"></div>
+  <div class="aurora-pulse"></div>
+  <div class="aurora-pulse"></div>
+  <div class="aurora-content" id="aq">
+    <p class="aurora-pre">A fire no one could name</p>
+    <p class="aurora-quote">"She carried entire <em>universes</em> in her chest and the world kept asking her to be quieter, smaller, <strong>less.</strong> She never once obliged."</p>
+    <p class="aurora-attr">— For every woman who was told she was too much</p>
+  </div>
+</section>
+
+<!-- ═══ STATS ═══ -->
+<div class="stats-section">
+  <p class="riv" style="font-family:'Unbounded',sans-serif;font-size:8px;letter-spacing:.5em;color:var(--rose);text-transform:uppercase;margin-bottom:16px">The scale of her world</p>
+  <h2 class="riv" style="font-family:'Italiana',sans-serif;font-size:clamp(36px,4vw,64px);margin-bottom:60px;line-height:1">Numbers that barely<br><em style="font-style:italic">scratch the surface.</em></h2>
+  <div class="stats-grid">
+    <div class="stat-glass riv">
+      <div class="sg-glow"></div><div class="sg-top"></div>
+      <div class="sg-num" data-count="1911">1911</div>
+      <div class="sg-label">The year she was finally named</div>
+    </div>
+    <div class="stat-glass riv" style="transition-delay:.1s">
+      <div class="sg-glow"></div><div class="sg-top"></div>
+      <div class="sg-num" data-count="193">193</div>
+      <div class="sg-label">Nations honouring her today</div>
+    </div>
+    <div class="stat-glass riv" style="transition-delay:.2s">
+      <div class="sg-glow"></div><div class="sg-top"></div>
+      <div class="sg-num">49%</div>
+      <div class="sg-label">Of every heartbeat on earth</div>
+    </div>
+    <div class="stat-glass riv" style="transition-delay:.3s">
+      <div class="sg-glow"></div><div class="sg-top"></div>
+      <div class="sg-num">∞</div>
+      <div class="sg-label">Mountains left to move</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ WOMEN WHO REWROTE THE RULES ═══ -->
+<div class="icons-section">
+  <div class="icons-section-inner">
+    <p class="icons-subtitle riv">Six women. Six fires that changed everything.</p>
+    <h2 class="icons-title riv">Women who rewrote<br><em style="font-style:italic">the rules.</em></h2>
+  </div>
+
+  <!-- Row 1 -->
+  <div class="w-strip">
+
+    <div class="w-card" data-delay="0">
+      <div class="w-card-inner">
+        <div class="w-face">
+          <div class="w-icon-wrap">
+            <svg class="w-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="50" cy="50" r="6" fill="#ff1a5e"/>
+              <ellipse cx="50" cy="50" rx="38" ry="14" stroke="#ff1a5e" stroke-width="1.5" fill="none"/>
+              <ellipse cx="50" cy="50" rx="38" ry="14" stroke="#ff1a5e" stroke-width="1.5" fill="none" transform="rotate(60 50 50)"/>
+              <ellipse cx="50" cy="50" rx="38" ry="14" stroke="#ff1a5e" stroke-width="1.5" fill="none" transform="rotate(120 50 50)"/>
+              <circle cx="50" cy="50" r="20" stroke="rgba(255,26,94,.15)" stroke-width="1" fill="none" stroke-dasharray="3 4"/>
+            </svg>
+          </div>
+          <div class="w-front-content">
+            <span class="w-num">01 / 06</span>
+            <h3 class="w-name">Marie<br>Curie</h3>
+            <span class="w-role">Physicist · Chemist · Pioneer</span>
+          </div>
+          <div class="w-line"></div>
+        </div>
+        <div class="w-back">
+          <span class="w-back-pre">Her legacy</span>
+          <p class="w-fact">"Walked into laboratories that weren't built for her and rewrote physics anyway. The first — and still only — person to win Nobel Prizes in two sciences."</p>
+          <div class="w-back-year">1903</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-card" data-delay="100">
+      <div class="w-card-inner">
+        <div class="w-face">
+          <div class="w-icon-wrap">
+            <svg class="w-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="38" y="55" width="24" height="30" rx="3" stroke="#ff1a5e" stroke-width="1.5" fill="none"/>
+              <rect x="30" y="40" width="40" height="20" rx="10" stroke="#ff1a5e" stroke-width="1.5" fill="none"/>
+              <line x1="50" y1="10" x2="50" y2="35" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="38" y1="20" x2="62" y2="20" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="38" y1="20" x2="50" y2="10" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="62" y1="20" x2="50" y2="10" stroke="#ff1a5e" stroke-width="1.5"/>
+              <circle cx="50" cy="75" r="4" fill="rgba(255,26,94,.3)"/>
+            </svg>
+          </div>
+          <div class="w-front-content">
+            <span class="w-num">02 / 06</span>
+            <h3 class="w-name">Rosa<br>Parks</h3>
+            <span class="w-role">Activist · Civil Rights · Courage</span>
+          </div>
+          <div class="w-line"></div>
+        </div>
+        <div class="w-back">
+          <span class="w-back-pre">Her legacy</span>
+          <p class="w-fact">"Chose her seat and, in doing so, changed the entire direction of a nation. One act of quiet defiance that became the loudest statement of an era."</p>
+          <div class="w-back-year">1955</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-card" data-delay="200">
+      <div class="w-card-inner">
+        <div class="w-face">
+          <div class="w-icon-wrap">
+            <svg class="w-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M20 25 Q50 15 80 25 L80 75 Q50 65 20 75 Z" stroke="#ff1a5e" stroke-width="1.5" fill="none"/>
+              <line x1="50" y1="20" x2="50" y2="78" stroke="#ff1a5e" stroke-width="1"/>
+              <path d="M27 38 Q38 35 47 40" stroke="#ff1a5e" stroke-width="1" stroke-dasharray="2 3"/>
+              <path d="M27 50 Q38 47 47 52" stroke="#ff1a5e" stroke-width="1" stroke-dasharray="2 3"/>
+              <path d="M27 62 Q38 59 47 64" stroke="#ff1a5e" stroke-width="1" stroke-dasharray="2 3"/>
+              <path d="M75 20 Q85 10 80 30" stroke="#f0c27f" stroke-width="1.5" fill="none"/>
+            </svg>
+          </div>
+          <div class="w-front-content">
+            <span class="w-num">03 / 06</span>
+            <h3 class="w-name">Maya<br>Angelou</h3>
+            <span class="w-role">Poet · Author · Voice</span>
+          </div>
+          <div class="w-line"></div>
+        </div>
+        <div class="w-back">
+          <span class="w-back-pre">Her legacy</span>
+          <p class="w-fact">"Made poetry out of pain so profound it healed people she would never meet. Her words became the language millions chose to describe their own survival."</p>
+          <div class="w-back-year">1969</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Row 2 -->
+  <div class="w-strip w-strip-row2">
+
+    <div class="w-card" data-delay="300">
+      <div class="w-card-inner">
+        <div class="w-face">
+          <div class="w-icon-wrap">
+            <svg class="w-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <line x1="50" y1="88" x2="50" y2="45" stroke="#ff1a5e" stroke-width="2"/>
+              <line x1="50" y1="75" x2="35" y2="88" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="50" y1="75" x2="65" y2="88" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="50" y1="60" x2="30" y2="78" stroke="#ff1a5e" stroke-width="1"/>
+              <path d="M50 45 Q30 35 20 15 Q40 20 50 45" stroke="#ff1a5e" stroke-width="1.5" fill="rgba(255,26,94,.05)"/>
+              <path d="M50 45 Q70 35 80 15 Q60 20 50 45" stroke="#ff1a5e" stroke-width="1.5" fill="rgba(255,26,94,.05)"/>
+              <path d="M50 55 Q25 40 18 12 Q45 22 50 55" stroke="#f0c27f" stroke-width="1" fill="none" opacity=".5"/>
+              <circle cx="50" cy="45" r="3" fill="#f0c27f" opacity=".8"/>
+            </svg>
+          </div>
+          <div class="w-front-content">
+            <span class="w-num">04 / 06</span>
+            <h3 class="w-name">Wangari<br>Maathai</h3>
+            <span class="w-role">Environmentalist · Nobel Laureate</span>
+          </div>
+          <div class="w-line"></div>
+        </div>
+        <div class="w-back">
+          <span class="w-back-pre">Her legacy</span>
+          <p class="w-fact">"Planted 51 million trees and, in doing so, planted the idea that ordinary women can do extraordinary things — with nothing more than soil and refusal to stop."</p>
+          <div class="w-back-year">2004</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-card" data-delay="400">
+      <div class="w-card-inner">
+        <div class="w-face">
+          <div class="w-icon-wrap">
+            <svg class="w-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="28" y="28" width="44" height="44" rx="4" stroke="#ff1a5e" stroke-width="1.5" fill="none"/>
+              <rect x="36" y="36" width="28" height="28" rx="2" stroke="#ff1a5e" stroke-width="1" fill="rgba(255,26,94,.04)"/>
+              <line x1="36" y1="50" x2="20" y2="50" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="64" y1="50" x2="80" y2="50" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="50" y1="36" x2="50" y2="20" stroke="#ff1a5e" stroke-width="1.5"/>
+              <line x1="50" y1="64" x2="50" y2="80" stroke="#ff1a5e" stroke-width="1.5"/>
+              <circle cx="20" cy="50" r="3" fill="#f0c27f"/>
+              <circle cx="80" cy="50" r="3" fill="#f0c27f"/>
+              <circle cx="50" cy="20" r="3" fill="#f0c27f"/>
+              <circle cx="50" cy="80" r="3" fill="#f0c27f"/>
+              <text x="44" y="54" font-family="monospace" font-size="8" fill="rgba(255,26,94,.6)">01</text>
+            </svg>
+          </div>
+          <div class="w-front-content">
+            <span class="w-num">05 / 06</span>
+            <h3 class="w-name">Ada<br>Lovelace</h3>
+            <span class="w-role">Mathematician · Visionary · First</span>
+          </div>
+          <div class="w-line"></div>
+        </div>
+        <div class="w-back">
+          <span class="w-back-pre">Her legacy</span>
+          <p class="w-fact">"Imagined a machine that could think — then wrote the first algorithm to run it. A century before computers existed. She was simply living too far ahead."</p>
+          <div class="w-back-year">1843</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-card" data-delay="500">
+      <div class="w-card-inner">
+        <div class="w-face">
+          <div class="w-icon-wrap">
+            <svg class="w-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="50,18 85,35 50,52 15,35" stroke="#ff1a5e" stroke-width="1.5" fill="rgba(255,26,94,.04)"/>
+              <line x1="85" y1="35" x2="85" y2="55" stroke="#ff1a5e" stroke-width="1.5"/>
+              <circle cx="85" cy="58" r="3" fill="#ff1a5e"/>
+              <path d="M30 42 L30 62 Q50 72 70 62 L70 42" stroke="#ff1a5e" stroke-width="1.5" fill="rgba(255,26,94,.05)" stroke-linejoin="round"/>
+              <line x1="50" y1="35" x2="50" y2="52" stroke="#ff1a5e" stroke-width="1"/>
+              <circle cx="50" cy="35" r="2.5" fill="#f0c27f"/>
+            </svg>
+          </div>
+          <div class="w-front-content">
+            <span class="w-num">06 / 06</span>
+            <h3 class="w-name">Malala<br>Yousafzai</h3>
+            <span class="w-role">Education · Activist · Youngest Nobel</span>
+          </div>
+          <div class="w-line"></div>
+        </div>
+        <div class="w-back">
+          <span class="w-back-pre">Her legacy</span>
+          <p class="w-fact">"Survived the attempt to silence her and answered with the loudest voice in the room. Youngest Nobel laureate in history. Still speaking. Still winning."</p>
+          <div class="w-back-year">2014</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ TICKER ═══ -->
+<div class="ticker">
+  <div class="ticker-r1" id="tr1"></div>
+  <div class="ticker-r2" id="tr2"></div>
+</div>
+
+<!-- ═══ QUOTES MOSAIC ═══ -->
+<div class="mosaic-section">
+  <p class="mosaic-label riv">Words carved in fire</p>
+  <h2 class="mosaic-head riv">Voices that refuse<br><em style="font-style:italic;color:var(--rose)">to fade.</em></h2>
+  <div class="mosaic-grid">
+    <div class="mosaic-big riv-l">
+      <p class="m-quote">"She was never the supporting character in anyone else's story. She was the whole plot — the conflict, the turning point, and every last moment of resolution. She just took a while to realise it."</p>
+      <p class="m-attr">— A letter to every woman who underestimated herself</p>
+      <div class="m-deco">"</div>
+    </div>
+    <div class="mosaic-small riv-r">
+      <p class="m-quote">"I have learned over the years that when one's mind is made up, this diminishes fear."</p>
+      <p class="m-attr">— Rosa Parks</p>
+    </div>
+    <div class="mosaic-small riv-r" style="transition-delay:.15s">
+      <p class="m-quote">"You may not control all the events that happen to you, but you can decide not to be reduced by them."</p>
+      <p class="m-attr">— Maya Angelou</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ THEME STATEMENT ═══ -->
+<div class="theme-section">
+  <div class="ts-bg"></div>
+  <p class="ts-pre riv">The promise of 2026</p>
+  <div class="ts-main riv">
+    <span class="s1">She Never</span>
+    <span class="s2">Stopped</span>
+    <span class="s3">Moving</span>
+  </div>
+  <div class="ts-line riv"></div>
+  <p class="ts-body riv">Every generation of women has pushed the world further than the last. Not because the world made it easy — but because they refused to let difficulty be the end of the sentence. This year, we carry that forward.</p>
+</div>
+
+<!-- ═══ FOOTER ═══ -->
+<footer id="footer">
+  <div class="footer-bg-text">♀ Mountains ♀ Mountains ♀</div>
+  <div class="footer-center">
+    <span class="footer-eyebrow riv">International Women's Day 2026</span>
+    <h2 class="footer-title riv">She Moves<br>Mountains</h2>
+    <p class="footer-sub riv">To every woman who moved one — thank you. The view from here is everything.</p>
+    <div class="footer-hashtags riv">
+      <span class="fh">#IWD2026</span>
+      <span class="fh">#SheMovesMountains</span>
+      <span class="fh">#AccelerateAction</span>
+      <span class="fh">#March8</span>
+    </div>
+    <div class="footer-divider"></div>
+    <p class="footer-copy">March 8 · 2026 · International Women's Day · All women, everywhere.</p>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+/* CURSOR */
+const dot=document.getElementById('cursor-dot');
+const ring=document.getElementById('cursor-ring');
+const ctxt=document.getElementById('cursor-text');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+(function tickCursor(){
+  dot.style.left=mx+'px';dot.style.top=my+'px';
+  rx+=(mx-rx)*.09;ry+=(my-ry)*.09;
+  ring.style.left=rx+'px';ring.style.top=ry+'px';
+  ctxt.style.left=mx+'px';ctxt.style.top=(my+32)+'px';
+  requestAnimationFrame(tickCursor);
+})();
+document.querySelectorAll('a,button,.w-card,.pillar-cell,.stat-glass,.mosaic-big,.mosaic-small').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{document.body.classList.add('cursor-hover');ctxt.textContent=el.dataset.cursor||'View';});
+  el.addEventListener('mouseleave',()=>document.body.classList.remove('cursor-hover'));
+});
+
+/* LOADER */
+const lfill=document.getElementById('lfill');
+const lpct=document.getElementById('lpct');
+const loader=document.getElementById('loader');
+let prog=0;
+const li=setInterval(()=>{
+  prog+=Math.random()*3.5+.5;
+  if(prog>=100){
+    prog=100;clearInterval(li);
+    setTimeout(()=>{
+      loader.classList.add('out');
+      setTimeout(()=>{loader.style.display='none';bootHero();},900);
+    },300);
+  }
+  lfill.style.width=prog+'%';
+  lpct.textContent=Math.floor(prog)+'%';
+},35);
+
+/* HERO ENTRANCE */
+function bootHero(){
+  const words=[document.getElementById('hw1'),document.getElementById('hw2'),document.getElementById('hw3')];
+  words.forEach((w,i)=>{
+    setTimeout(()=>{
+      w.style.transition='opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1)';
+      w.style.opacity='1';w.style.transform='translateY(0)';
+    },i*140+100);
+  });
+}
+
+/* WEBGL AURORA */
+const glc=document.getElementById('gl-canvas');
+const gl=glc.getContext('webgl')||glc.getContext('experimental-webgl');
+if(gl){
+  function resizeGL(){glc.width=window.innerWidth;glc.height=window.innerHeight;gl.viewport(0,0,glc.width,glc.height);}
+  window.addEventListener('resize',resizeGL);resizeGL();
+  const vsrc=`attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
+  const fsrc=`
+    precision mediump float;
+    uniform float t;uniform vec2 r;uniform vec2 m;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);vec2 u=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+    void main(){
+      vec2 uv=gl_FragCoord.xy/r;vec2 mu=m/r;
+      float d=length(uv-vec2(.5,.5));
+      float n1=noise(uv*3.+t*.12);float n2=noise(uv*5.-t*.08+vec2(1.7,2.3));float n3=noise(uv*2.+t*.05+vec2(3.1,1.4));
+      float aurora=n1*n2*n3;float md=length(uv-mu);float mg=exp(-md*md*6.)*.12;
+      vec3 c1=vec3(.95,.08,.3);vec3 c2=vec3(.9,.65,.35);vec3 c3=vec3(.4,.1,.6);
+      vec3 col=mix(c1,c2,n1)*aurora*.18+c3*n3*.06;col+=c1*mg;
+      float vign=1.-smoothstep(.3,.9,d);col*=vign;gl_FragColor=vec4(col,1);}`;
+  function mkShader(t,s){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh;}
+  const prog2=gl.createProgram();
+  gl.attachShader(prog2,mkShader(gl.VERTEX_SHADER,vsrc));gl.attachShader(prog2,mkShader(gl.FRAGMENT_SHADER,fsrc));
+  gl.linkProgram(prog2);gl.useProgram(prog2);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const pa=gl.getAttribLocation(prog2,'p');gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,2,gl.FLOAT,false,0,0);
+  const uT=gl.getUniformLocation(prog2,'t'),uR=gl.getUniformLocation(prog2,'r'),uM=gl.getUniformLocation(prog2,'m');
+  let gmx=window.innerWidth/2,gmy=window.innerHeight/2;
+  document.addEventListener('mousemove',e=>{gmx=e.clientX;gmy=e.clientY;});
+  let glt=0;
+  (function glLoop(){glt+=.007;gl.uniform1f(uT,glt);gl.uniform2f(uR,glc.width,glc.height);gl.uniform2f(uM,gmx,gmy);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(glLoop);})();
+}
+
+/* AURORA CANVAS */
+const ac=document.getElementById('aurora-canvas');
+const act=ac.getContext('2d');
+function resizeAC(){ac.width=ac.offsetWidth;ac.height=ac.offsetHeight;}
+window.addEventListener('resize',resizeAC);resizeAC();
+let at2=0;
+(function auroraLoop(){
+  act.clearRect(0,0,ac.width,ac.height);
+  for(let i=0;i<5;i++){
+    const y=ac.height*(.3+i*.1);
+    const grad=act.createLinearGradient(0,y-60,0,y+60);
+    grad.addColorStop(0,'transparent');grad.addColorStop(.5,`rgba(255,26,94,${.04+i*.01})`);grad.addColorStop(1,'transparent');
+    act.beginPath();
+    for(let x=0;x<=ac.width;x+=4){const wave=Math.sin(x*.005+at2+i*.7)*40+Math.cos(x*.008+at2*.6)*20;if(x===0)act.moveTo(x,y+wave);else act.lineTo(x,y+wave);}
+    act.strokeStyle=grad;act.lineWidth=40;act.stroke();
+  }
+  at2+=.008;requestAnimationFrame(auroraLoop);
+})();
+
+/* PARTICLE BURST */
+function burst(x,y,color='255,26,94'){
+  const c=document.createElement('canvas');
+  c.style.cssText=`position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1000`;
+  document.body.appendChild(c);const ctx=c.getContext('2d');c.width=window.innerWidth;c.height=window.innerHeight;
+  const pts=[];
+  for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,v=1+Math.random()*5;pts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,r:2+Math.random()*3,life:1,decay:.02+Math.random()*.03});}
+  (function frame(){ctx.clearRect(0,0,c.width,c.height);let alive=false;
+    pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life-=p.decay;if(p.life>0){alive=true;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(${color},${p.life})`;ctx.fill();}});
+    if(alive)requestAnimationFrame(frame);else c.remove();})();
+}
+
+/* BAND */
+const bwords=['Daring','Hunger','Nerve','Patience','Thunder','Relentless','Electric','Ancient','Alive','Fierce','Tender','Boundless'];
+const bt=document.getElementById('band-t');
+bt.innerHTML=bwords.map(w=>`<span class="band-item">${w} <span class="band-sep">✦</span></span>`).join('').repeat(2);
+
+/* TICKER */
+const tw1=['Unstoppable','Radiant','Fearless','Daring','Luminous','Infinite','Sovereign','Brilliant'];
+const tw2=['She Wondered','She Built','She Endured','She Soared','She Chose','She Stayed','She Changed','She Moved'];
+const tr1=document.getElementById('tr1'),tr2=document.getElementById('tr2');
+tr1.innerHTML=tw1.map(w=>`<span class="t-item">${w} <span class="t-sep">✦</span></span>`).join('').repeat(2);
+tr2.innerHTML=tw2.map(w=>`<span class="t-item r">${w} <span class="t-sep">◆</span></span>`).join('').repeat(2);
+
+/* NAV SCROLL */
+const nav=document.getElementById('nav');
+window.addEventListener('scroll',()=>{nav.classList.toggle('scrolled',window.scrollY>60);});
+
+/* SCROLL REVEALS */
+const revEls=document.querySelectorAll('.riv,.riv-l,.riv-r,.riv-s');
+const ro=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){const delay=parseFloat(e.target.style.transitionDelay||0)*1000;setTimeout(()=>e.target.classList.add('on'),delay);ro.unobserve(e.target);}});
+},{threshold:.12});
+revEls.forEach(el=>ro.observe(el));
+
+/* MANIFESTO */
+const mlines=document.querySelectorAll('.manifesto-line');
+const mo=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('vis');mo.unobserve(e.target);}});},{threshold:.2});
+mlines.forEach(el=>mo.observe(el));
+
+/* AURORA QUOTE REVEAL */
+const aqEl=document.getElementById('aq');
+document.querySelectorAll('.aurora-pre,.aurora-quote,.aurora-attr').forEach(el=>{el.style.transform='translateY(30px)';el.style.opacity='0';});
+new IntersectionObserver(entries=>{
+  if(entries[0].isIntersecting){
+    aqEl.querySelectorAll('.aurora-pre,.aurora-quote,.aurora-attr').forEach((el,i)=>{
+      setTimeout(()=>{el.style.transition='opacity .9s ease,transform .9s ease';el.style.opacity='1';el.style.transform='translateY(0)';},i*250);
+    });
+  }
+},{threshold:.3}).observe(aqEl);
+
+/* STAT COUNTERS */
+document.querySelectorAll('[data-count]').forEach(el=>{
+  const target=parseInt(el.getAttribute('data-count'));
+  new IntersectionObserver(entries=>{if(entries[0].isIntersecting){let v=target-300,step=(target-v)/90;const t=setInterval(()=>{v+=step;if(v>=target){el.textContent=target;clearInterval(t);}else el.textContent=Math.floor(v);},16);}},{threshold:.5}).observe(el);
+});
+
+/* WORD CLICK BURST */
+document.querySelectorAll('.reveal-word').forEach(el=>{
+  el.addEventListener('click',e=>{burst(e.clientX,e.clientY,el.classList.contains('gold')?'240,194,127':'255,26,94');});
+});
+
+/* 3D TILT */
+document.querySelectorAll('.pillar-cell,.stat-glass,.mosaic-big').forEach(el=>{
+  el.addEventListener('mousemove',e=>{const r=el.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5;const y=(e.clientY-r.top)/r.height-.5;el.style.transform=`perspective(600px) rotateY(${x*10}deg) rotateX(${-y*10}deg)`;});
+  el.addEventListener('mouseleave',()=>{el.style.transform='';});
+});
+
+/* MAGNETIC NAV */
+document.querySelectorAll('.nav-link,.nav-pill').forEach(el=>{
+  el.addEventListener('mousemove',e=>{const r=el.getBoundingClientRect();el.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.35}px,${(e.clientY-r.top-r.height/2)*.35}px)`;});
+  el.addEventListener('mouseleave',()=>{el.style.transform='';});
+});
+
+/* PARALLAX ORBS */
+window.addEventListener('scroll',()=>{
+  const sy=window.scrollY;
+  const o1=document.querySelector('.orb1'),o2=document.querySelector('.orb2');
+  if(o1)o1.style.transform=`translate(${sy*.05}px,${sy*.08}px)`;
+  if(o2)o2.style.transform=`translate(${-sy*.04}px,${-sy*.06}px)`;
+});
+
+/* W-CARD SCROLL ENTRY */
+const wcards=document.querySelectorAll('.w-card');
+const wco=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const delay=parseInt(e.target.dataset.delay||0);
+      setTimeout(()=>{
+        e.target.classList.add('on');
+        e.target.querySelectorAll('.w-svg line,.w-svg path,.w-svg ellipse').forEach((el,i)=>{
+          try{
+            const len=el.getTotalLength?el.getTotalLength():200;
+            el.style.strokeDasharray=len;
+            el.style.strokeDashoffset=len;
+            el.style.transition=`stroke-dashoffset 1.2s cubic-bezier(.16,1,.3,1) ${i*.08+delay*.001}s`;
+            setTimeout(()=>{el.style.strokeDashoffset='0';},50);
+          }catch(err){}
+        });
+      },delay);
+      wco.unobserve(e.target);
+    }
+  });
+},{threshold:.2});
+wcards.forEach(el=>wco.observe(el));
+
+/* REVEAL WORDS LIT */
+const rwO=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('lit');setTimeout(()=>e.target.classList.remove('lit'),1800);}});},{threshold:.8});
+document.querySelectorAll('.reveal-word').forEach(el=>rwO.observe(el));
+</script>
+</body>
+</html>
